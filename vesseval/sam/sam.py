@@ -117,7 +117,11 @@ class ImagePredictor:
         mask = mask.astype(np.uint8)
         cnts, _ = cv.findContours(mask, cv.RETR_EXTERNAL, cv.CHAIN_APPROX_SIMPLE)
         areas = list(map(lambda cnt: cv.contourArea(cnt), cnts))
+
+        if len(cnts) == 0 :
+            return None
         cnt = cnts[np.argmax(areas)]
+        
         cnt = cnt[:, 0, :]
         return cnt
 
