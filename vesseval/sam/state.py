@@ -130,6 +130,9 @@ class RegionState(HigherOrderState):
                 point_labels=input_labels,
                 box=input_box,
             )
+            if cnt is None:
+                return
+
 
             self.contour.extend(ContourState.from_numpy(cnt))
 
