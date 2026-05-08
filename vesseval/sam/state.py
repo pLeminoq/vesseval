@@ -375,6 +375,9 @@ class AppState(HigherOrderState):
         rows = []
 
         for i, contour in enumerate(contours, start=1):
+            contour = np.asarray(contour)
+            if contour.ndim != 2 or contour.shape[0] == 0:
+                continue
             cut_off_min = (contour <= 0).any()
             cut_off_max_x = (
                 contour[:, 0].max() >= (self.image.value.shape[1] - 1)
