@@ -130,6 +130,9 @@ class RegionState(HigherOrderState):
                 point_labels=input_labels,
                 box=input_box,
             )
+            if cnt is None:
+                return
+
 
             self.contour.extend(ContourState.from_numpy(cnt))
 
@@ -237,15 +240,21 @@ class AppState(HigherOrderState):
         return ImageState(image)
 
     def update_pixel_size(self, filename: StringState):
-        dip_img = dip.ImageRead(filename.value)
-        pixel_size = dip_img.PixelSize()
+        try:
+            dip_img = dip.ImageRead(filename.value)
+            pixel_size = dip_img.PixelSize()
 
-        physical_q_x = pixel_size[0]
-        self.pixel_size_x.value = physical_q_x.magnitude
-        self.pixel_unit.value = physical_q_x.units
+            physical_q_x = pixel_size[0]
+            self.pixel_size_x.value = physical_q_x.magnitude
+            self.pixel_unit.value = physical_q_x.units
 
-        physical_q_y = pixel_size[1]
-        self.pixel_size_y.value = physical_q_y.magnitude
+            physical_q_y = pixel_size[1]
+            self.pixel_size_y.value = physical_q_y.magnitude
+        except Exception:
+            self.pixel_size_x.value = 1.0
+            self.pixel_size_y.value = 1.0
+            self.pixel_unit.value = "px"
+            return
 
     def compute_internal_resolution(
         self, original_resolution: ResolutionState
@@ -284,8 +293,8 @@ class AppState(HigherOrderState):
 
         for i, region in enumerate(self.regions):
             contour = region.contour.to_numpy()
-            if len(contour) == 0:
-                return colored_regions_image
+            if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+                continue
 
             color = COLOR_PALETTE[i % len(COLOR_PALETTE)]
 
@@ -308,9 +317,13 @@ class AppState(HigherOrderState):
         if index < 0 or index >= len(self.regions):
             return image
 
+        contour = self.regions[index].contour.to_numpy()
+        if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+            return image
+
         image = cv.drawContours(
             image,
-            [self.regions[index].contour.to_numpy()],
+            [contour],
             -1,
             COLOR_BLACK,
             thickness=3,
@@ -319,7 +332,7 @@ class AppState(HigherOrderState):
 
     @computed_state
     def final_image(
-        self, image: ImageState, regions: ListState, selected_region_index: IntState
+      self, image: ImageState, regions: ListState, selected_region_index: IntState
     ) -> ImageState:
         image = image.value.copy()
 
@@ -328,9 +341,13 @@ class AppState(HigherOrderState):
         ):
             return ImageState(image)
 
+        contour = regions[selected_region_index.value].contour.to_numpy()
+        if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+            return ImageState(image)
+
         image = cv.drawContours(
             image,
-            [regions[selected_region_index.value].contour.to_numpy()],
+            [contour],
             -1,
             (0, 0, 0),
             thickness=3,
@@ -372,6 +389,9 @@ class AppState(HigherOrderState):
         rows = []
 
         for i, contour in enumerate(contours, start=1):
+            contour = np.asarray(contour)
+            if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+                continue
             cut_off_min = (contour <= 0).any()
             cut_off_max_x = (
                 contour[:, 0].max() >= (self.image.value.shape[1] - 1)
@@ -382,7 +402,7 @@ class AppState(HigherOrderState):
             cut_off = cut_off_min or cut_off_max_x or cut_off_max_y
 
             contour[:, 0] = np.rint(contour[:, 0] * scale_x)
-            contour[:, 1] = np.rint(contour[:, 1] * scale_x)
+            contour[:, 1] = np.rint(contour[:, 1] * scale_y)
 
             label = 1
             label_img = np.zeros(
