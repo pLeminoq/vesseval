@@ -287,8 +287,8 @@ class AppState(HigherOrderState):
 
         for i, region in enumerate(self.regions):
             contour = region.contour.to_numpy()
-            if len(contour) == 0:
-                return colored_regions_image
+            if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+                continue
 
             color = COLOR_PALETTE[i % len(COLOR_PALETTE)]
 
@@ -311,9 +311,13 @@ class AppState(HigherOrderState):
         if index < 0 or index >= len(self.regions):
             return image
 
+        contour = self.regions[index].contour.to_numpy()
+        if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+            return image
+
         image = cv.drawContours(
             image,
-            [self.regions[index].contour.to_numpy()],
+            [contour],
             -1,
             COLOR_BLACK,
             thickness=3,
@@ -322,7 +326,7 @@ class AppState(HigherOrderState):
 
     @computed_state
     def final_image(
-        self, image: ImageState, regions: ListState, selected_region_index: IntState
+      self, image: ImageState, regions: ListState, selected_region_index: IntState
     ) -> ImageState:
         image = image.value.copy()
 
@@ -331,9 +335,13 @@ class AppState(HigherOrderState):
         ):
             return ImageState(image)
 
+        contour = regions[selected_region_index.value].contour.to_numpy()
+        if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
+            return ImageState(image)
+
         image = cv.drawContours(
             image,
-            [regions[selected_region_index.value].contour.to_numpy()],
+            [contour],
             -1,
             (0, 0, 0),
             thickness=3,
@@ -376,7 +384,7 @@ class AppState(HigherOrderState):
 
         for i, contour in enumerate(contours, start=1):
             contour = np.asarray(contour)
-            if contour.ndim != 2 or contour.shape[0] == 0:
+            if contour.ndim != 2 or contour.shape[0] == 0 or contour.shape[1] != 2:
                 continue
             cut_off_min = (contour <= 0).any()
             cut_off_max_x = (
@@ -388,7 +396,7 @@ class AppState(HigherOrderState):
             cut_off = cut_off_min or cut_off_max_x or cut_off_max_y
 
             contour[:, 0] = np.rint(contour[:, 0] * scale_x)
-            contour[:, 1] = np.rint(contour[:, 1] * scale_x)
+            contour[:, 1] = np.rint(contour[:, 1] * scale_y)
 
             label = 1
             label_img = np.zeros(
