@@ -240,15 +240,18 @@ class AppState(HigherOrderState):
         return ImageState(image)
 
     def update_pixel_size(self, filename: StringState):
-        dip_img = dip.ImageRead(filename.value)
-        pixel_size = dip_img.PixelSize()
+        try:
+            dip_img = dip.ImageRead(filename.value)
+            pixel_size = dip_img.PixelSize()
 
-        physical_q_x = pixel_size[0]
-        self.pixel_size_x.value = physical_q_x.magnitude
-        self.pixel_unit.value = physical_q_x.units
+            physical_q_x = pixel_size[0]
+            self.pixel_size_x.value = physical_q_x.magnitude
+            self.pixel_unit.value = physical_q_x.units
 
-        physical_q_y = pixel_size[1]
-        self.pixel_size_y.value = physical_q_y.magnitude
+            physical_q_y = pixel_size[1]
+            self.pixel_size_y.value = physical_q_y.magnitude
+        except Exception:
+            return
 
     def compute_internal_resolution(
         self, original_resolution: ResolutionState
