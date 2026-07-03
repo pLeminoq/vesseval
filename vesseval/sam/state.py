@@ -251,6 +251,9 @@ class AppState(HigherOrderState):
             physical_q_y = pixel_size[1]
             self.pixel_size_y.value = physical_q_y.magnitude
         except Exception:
+            self.pixel_size_x.value = 1.0
+            self.pixel_size_y.value = 1.0
+            self.pixel_unit.value = "px"
             return
 
     def compute_internal_resolution(
